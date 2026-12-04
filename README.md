@@ -25,7 +25,7 @@ brokered pieces for everything else.
 ## Install
 
 ```bash
-git clone https://github.com/forever8896/hermes-1claw ~/.hermes/plugins/hermes-1claw
+git clone https://github.com/1clawAI/1claw-hermes-plugin ~/.hermes/plugins/hermes-1claw
 ```
 
 ```yaml
