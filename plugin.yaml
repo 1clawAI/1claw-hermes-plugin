@@ -1,5 +1,5 @@
 name: hermes-1claw
-version: 0.1.0
+version: 0.2.0
 manifest_version: 2
 api_version: 1
 description: "Let Hermes use API keys and model providers without holding them. 1Claw makes the call, applies the limits you set, and keeps a record."

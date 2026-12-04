@@ -14,10 +14,11 @@ Status: 0.1.0, tested against Hermes Agent 0.23.0. Pure Python, no dependencies.
 | Piece | What Hermes holds | Where the real key is |
 |---|---|---|
 | `1claw` model provider | the agent key | in the vault; Shroud adds it |
+| `1claw` voice (TTS) provider | the agent key | in the vault; Shroud adds it |
 | `oneclaw_call`, `oneclaw_bindings` tools | the agent key | in the vault; 1Claw makes the call |
 | `oneclaw` secret source | the mapped values, in its environment | copied from the vault at startup |
 
-The first two are brokered: the key never reaches the agent. The third is the
+The first three are brokered: the key never reaches the agent. The third is the
 same convenience the Bitwarden and 1Password sources give, for values Hermes
 itself must read (a Telegram bot token, for example). Use it for those, and the
 brokered pieces for everything else.
@@ -64,6 +65,20 @@ refused with `403 model '…' not in agent's allowed models`.
 Give this agent **no policy to read the provider key's path**. Shroud reads it;
 the agent does not need to, and should not be able to.
 
+## Voice replies through Shroud
+
+The same agent speaks through Shroud too, so voice replies need no provider key either:
+
+```yaml
+tts:
+  provider: 1claw
+  model: tts-kokoro   # the upstream provider's TTS model
+  voice: am_puck
+```
+
+It uses `ONECLAW_SHROUD_PROVIDER` as the upstream, like the model provider. Replies are
+voice-bubble compatible, so Telegram and other gateways deliver them as voice messages.
+
 ## API calls through a binding
 
 Create a binding in the 1Claw dashboard (for example `stripe-api`, pointing at
@@ -101,7 +116,7 @@ secrets:
 ## Tests
 
 ```bash
-python3 tests/test_plugin.py
+python3 -m unittest discover -s tests
 ```
 
 Runs against a fake 1Claw API and the two Hermes interface files

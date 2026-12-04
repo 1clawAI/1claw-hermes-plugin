@@ -4,7 +4,8 @@ Three pieces, each usable alone:
 
 * the ``1claw`` model provider (model traffic through Shroud; the provider key stays in the vault),
 * ``oneclaw_call`` / ``oneclaw_bindings`` (API calls made by 1Claw with a stored credential),
-* the ``oneclaw`` secret source (loads mapped secrets into the environment at startup).
+* the ``oneclaw`` secret source (loads mapped secrets into the environment at startup),
+* the ``1claw`` text-to-speech provider (voice through Shroud, like the model traffic).
 """
 
 from __future__ import annotations
@@ -40,6 +41,12 @@ def register(ctx):
     from .source import OneClawSource
 
     ctx.register_secret_source(OneClawSource())
+    try:
+        from .tts import OneClawTTS
+
+        ctx.register_tts_provider(OneClawTTS())
+    except Exception:  # older Hermes without plugin TTS
+        logger.debug("hermes-1claw: TTS provider not registered", exc_info=True)
     for name, schema, handler, emoji, short in tools.TOOLS:
         ctx.register_tool(name=name, toolset="oneclaw", schema=dict(schema, name=name), handler=handler,
                           check_fn=tools.available, description=short, emoji=emoji)

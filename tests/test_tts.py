@@ -1,0 +1,54 @@
+"""The 1claw TTS provider sends the agent key and upstream provider to Shroud, and names the file by what it got."""
+import http.server, importlib.util, json, os, sys, tempfile, threading, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SEEN = []
+WAV = b"RIFF\x24\x00\x00\x00WAVEfmt " + b"\x00" * 32
+
+
+class Fake(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        SEEN.append((self.path, body, dict(self.headers)))
+        if self.headers.get("X-Shroud-Agent-Key") != "ocv_" + "k" * 40:
+            raw = b'{"error":"bad key"}'; self.send_response(401)
+        else:
+            raw = WAV; self.send_response(200)
+        self.send_header("Content-Length", str(len(raw))); self.end_headers(); self.wfile.write(raw)
+
+
+class TTS(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        os.environ["ONECLAW_SHROUD_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
+        spec = importlib.util.spec_from_file_location("oneclaw_tts", ROOT / "tts.py")
+        cls.mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.mod)
+
+    def setUp(self):
+        SEEN.clear()
+        os.environ.update(ONECLAW_AGENT_API_KEY="ocv_" + "k" * 40, ONECLAW_SHROUD_PROVIDER="venice")
+
+    def test_speaks_through_shroud_with_the_agent_key(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = self.mod.OneClawTTS().synthesize("hello", f"{d}/reply.mp3", voice="am_puck", model="tts-kokoro")
+            path, body, headers = SEEN[0]
+            self.assertEqual(path, "/v1/audio/speech")
+            self.assertEqual(headers["X-Shroud-Provider"], "venice")
+            self.assertEqual((body["model"], body["voice"], body["input"]), ("tts-kokoro", "am_puck", "hello"))
+            self.assertTrue(out.endswith(".wav"), "WAV bytes get a .wav name, so the gateway converts them")
+            self.assertEqual(Path(out).read_bytes(), WAV)
+
+    def test_unavailable_without_key_and_a_refusal_is_an_error(self):
+        os.environ["ONECLAW_AGENT_API_KEY"] = ""
+        self.assertFalse(self.mod.OneClawTTS().is_available())
+        os.environ["ONECLAW_AGENT_API_KEY"] = "ocv_wrong_key_0000000000000000"
+        with tempfile.TemporaryDirectory() as d, self.assertRaisesRegex(RuntimeError, "401"):
+            self.mod.OneClawTTS().synthesize("hi", f"{d}/r.mp3")
+
+
+if __name__ == "__main__":
+    unittest.main()
