@@ -1,0 +1,5 @@
+name: 1claw-provider
+kind: model-provider
+version: 0.1.0
+description: "1Claw: model traffic through Shroud, provider keys stay in the vault"
+author: 1Claw
