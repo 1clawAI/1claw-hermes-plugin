@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import base64
 import json
-import os
 import ssl
 import threading
 import time
@@ -18,6 +17,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from typing import Any, Optional
+
+from ._secrets import secret
 
 DEFAULT_API = "https://api.1claw.co"
 KEY_ENV = "ONECLAW_AGENT_API_KEY"
@@ -63,7 +64,7 @@ class OneClawClient:
 
     def __init__(self, api_key: str, *, api_url: str = "", vault_id: str = "", timeout: float = _TIMEOUT):
         self._key = (api_key or "").strip()
-        self.api_url = (api_url or os.environ.get("ONECLAW_API_URL") or DEFAULT_API).rstrip("/")
+        self.api_url = (api_url or secret("ONECLAW_API_URL") or DEFAULT_API).rstrip("/")
         self._vault_id = (vault_id or "").strip()
         self._timeout = timeout
         self._lock = threading.Lock()
@@ -134,7 +135,7 @@ class OneClawClient:
 
     def agent_id(self) -> str:
         self.token()
-        explicit = os.environ.get("ONECLAW_AGENT_ID", "").strip()
+        explicit = secret("ONECLAW_AGENT_ID")
         claims = self._claims
         sub = str(claims.get("agent_id") or claims.get("sub") or "")
         for prefix in ("agent:", "agent_"):
@@ -149,7 +150,7 @@ class OneClawClient:
         if self._vault_id:
             return self._vault_id
         self.token()
-        env = os.environ.get("ONECLAW_VAULT_ID", "").strip()
+        env = secret("ONECLAW_VAULT_ID")
         if env:
             return env
         if len(self._vault_ids) == 1:
@@ -195,9 +196,12 @@ _CLIENTS_LOCK = threading.Lock()
 
 def client_from_env(environ: Optional[dict] = None, *, key_env: str = KEY_ENV, api_url: str = "", vault_id: str = "") -> OneClawClient:
     """The shared client for this key and API, so the token is exchanged once per process."""
-    env = environ if environ is not None else os.environ
-    key = str(env.get(key_env) or "").strip()
-    api = (api_url or env.get("ONECLAW_API_URL") or DEFAULT_API).rstrip("/")
+    if environ is not None:  # the secret source passes the environment Hermes gave it
+        key = str(environ.get(key_env) or "").strip()
+        api = (api_url or environ.get("ONECLAW_API_URL") or DEFAULT_API).rstrip("/")
+    else:
+        key = secret(key_env)
+        api = (api_url or secret("ONECLAW_API_URL") or DEFAULT_API).rstrip("/")
     ident = (key, api, vault_id)
     with _CLIENTS_LOCK:
         c = _CLIENTS.get(ident)

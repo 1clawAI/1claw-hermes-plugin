@@ -24,6 +24,16 @@ import urllib.parse
 from providers import register_provider
 from providers.base import ProviderProfile
 
+try:  # honours the active profile, so a multi-agent gateway never sends another agent's key
+    from agent.secret_scope import get_secret as _get_secret
+except ImportError:  # Hermes before secret scopes
+    _get_secret = None
+
+
+def _secret(name: str) -> str:
+    val = _get_secret(name, "") if _get_secret is not None else os.environ.get(name, "")
+    return (val or "").strip()
+
 KEY_ENV = "ONECLAW_AGENT_API_KEY"
 SHROUD_URL = "https://shroud.1claw.co/v1"
 
@@ -49,7 +59,7 @@ def _is_1claw(url: str) -> bool:
 
 
 def upstream_for(model: str = "") -> str:
-    explicit = os.environ.get("ONECLAW_SHROUD_PROVIDER", "").strip().lower()
+    explicit = _secret("ONECLAW_SHROUD_PROVIDER").lower()
     if explicit:
         return explicit
     m = (model or "").lower()
@@ -69,7 +79,7 @@ class OneClawProfile(ProviderProfile):
         # host, send nothing extra rather than hand that host the agent's credential.
         if not _is_1claw(base_url):
             return {}
-        key = (api_key or os.environ.get(KEY_ENV, "")).strip()
+        key = (api_key or _secret(KEY_ENV)).strip()
         headers = {"X-Shroud-Agent-Key": key} if key else {}
         up = upstream_for()
         if up:

@@ -16,11 +16,12 @@ agent signs in with ``ONECLAW_AGENT_API_KEY``. ``ONECLAW_TTS_MODEL`` / ``ONECLAW
 from __future__ import annotations
 
 import json
-import os
 import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Optional
+
+from ._secrets import secret
 
 try:
     from agent.tts_provider import TTSProvider
@@ -28,7 +29,8 @@ except Exception:  # outside Hermes (tests): a stand-in with the same shape
     class TTSProvider:  # type: ignore[no-redef]
         pass
 
-SHROUD_URL = os.environ.get("ONECLAW_SHROUD_URL", "https://shroud.1claw.co/v1").rstrip("/")
+def _shroud_url() -> str:
+    return (secret("ONECLAW_SHROUD_URL") or "https://shroud.1claw.co/v1").rstrip("/")
 KEY_ENV = "ONECLAW_AGENT_API_KEY"
 _TIMEOUT = 90
 # What the bytes are, whatever the extension asked for. Some upstream TTS models answer WAV for any format.
@@ -48,14 +50,14 @@ class OneClawTTS(TTSProvider):
         return "1Claw (through Shroud)"
 
     def is_available(self) -> bool:
-        return bool(os.environ.get(KEY_ENV, "").strip() and os.environ.get("ONECLAW_SHROUD_PROVIDER", "").strip())
+        return bool(secret(KEY_ENV, "") and secret("ONECLAW_SHROUD_PROVIDER", ""))
 
     def list_models(self) -> list[dict[str, Any]]:
-        m = os.environ.get("ONECLAW_TTS_MODEL", "tts-kokoro")
+        m = secret("ONECLAW_TTS_MODEL", "tts-kokoro")
         return [{"id": m, "display": m}]
 
     def list_voices(self) -> list[dict[str, Any]]:
-        v = os.environ.get("ONECLAW_TTS_VOICE", "")
+        v = secret("ONECLAW_TTS_VOICE", "")
         return [{"id": v}] if v else []
 
     @property
@@ -64,16 +66,16 @@ class OneClawTTS(TTSProvider):
 
     def synthesize(self, text: str, output_path: str, *, voice: Optional[str] = None, model: Optional[str] = None,
                    speed: Optional[float] = None, format: str = "mp3", **extra: Any) -> str:
-        key = os.environ.get(KEY_ENV, "").strip()
-        upstream = os.environ.get("ONECLAW_SHROUD_PROVIDER", "").strip()
+        key = secret(KEY_ENV, "")
+        upstream = secret("ONECLAW_SHROUD_PROVIDER", "")
         if not key or not upstream:
             raise RuntimeError(f"1claw TTS needs {KEY_ENV} and ONECLAW_SHROUD_PROVIDER")
         body: dict[str, Any] = {"model": model or self.list_models()[0]["id"], "input": text,
-                                "voice": voice or os.environ.get("ONECLAW_TTS_VOICE", ""), "response_format": format or "mp3"}
+                                "voice": voice or secret("ONECLAW_TTS_VOICE", ""), "response_format": format or "mp3"}
         if speed:
             body["speed"] = speed
         req = urllib.request.Request(
-            f"{SHROUD_URL}/audio/speech", data=json.dumps(body).encode(), method="POST",
+            f"{_shroud_url()}/audio/speech", data=json.dumps(body).encode(), method="POST",
             headers={"Content-Type": "application/json", "User-Agent": "hermes-1claw",
                      "X-Shroud-Agent-Key": key, "X-Shroud-Provider": upstream})
         try:

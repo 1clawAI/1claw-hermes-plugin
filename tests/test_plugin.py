@@ -127,12 +127,11 @@ class PluginTest(unittest.TestCase):
         self.assertEqual(p.client_headers(base_url="https://evil.example/v1", api_key=AGENT_KEY), {})
         self.assertEqual(p.request_headers(base_url="https://evil.example/v1", model="x"), {})
 
-    def test_installs_provider_into_home(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as d:
-            self.assertTrue(self.plugin.install_model_provider(Path(d)))
-            self.assertFalse(self.plugin.install_model_provider(Path(d)))
-            self.assertTrue((Path(d) / "plugins/model-providers/1claw/plugin.yaml").exists())
+    def test_provider_is_its_own_plugin(self):
+        # Hermes loads it as a model-provider plugin; the main plugin never writes it anywhere.
+        manifest = (ROOT / "model-providers" / "1claw" / "plugin.yaml").read_text()
+        self.assertIn("kind: model-provider", manifest)
+        self.assertFalse(hasattr(self.plugin, "install_model_provider"))
 
 
 if __name__ == "__main__":

@@ -1,11 +1,12 @@
 name: hermes-1claw
-version: 0.2.0
+version: 0.3.0
+requires_hermes: ">=0.23.0"
 manifest_version: 2
 api_version: 1
 description: "Let Hermes use API keys and model providers without holding them. 1Claw makes the call, applies the limits you set, and keeps a record."
 author: 1Claw
 license: MIT
-homepage: https://github.com/1clawAI/1claw-hermes
+homepage: https://github.com/1clawAI/1claw-hermes-plugin
 tags: [security, secrets, vault, credentials]
 requires_env:
   - ONECLAW_AGENT_API_KEY

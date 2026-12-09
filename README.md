@@ -25,8 +25,12 @@ brokered pieces for everything else.
 
 ## Install
 
+Two plugins from this repository: `hermes-1claw` (tools, voice, secret source)
+and `1claw-provider` (the `1claw` model provider). Install the ones you use.
+
 ```bash
-git clone https://github.com/1clawAI/1claw-hermes-plugin ~/.hermes/plugins/hermes-1claw
+hermes plugins install 1clawAI/1claw-hermes-plugin
+hermes plugins install "1clawAI/1claw-hermes-plugin#model-providers/1claw"
 ```
 
 ```yaml
@@ -41,10 +45,8 @@ plugins:
 ONECLAW_AGENT_API_KEY=ocv_...
 ```
 
-Start Hermes once. The plugin copies its model provider profile to
-`~/.hermes/plugins/model-providers/1claw/`, which is where Hermes loads
-providers from. If `1claw` is not offered as a provider on that first start,
-restart Hermes.
+The model provider is active as soon as it is installed; restart Hermes and
+`1claw` is offered as a provider.
 
 ## Model traffic through Shroud
 
@@ -121,3 +123,20 @@ python3 -m unittest discover -s tests
 
 Runs against a fake 1Claw API and the two Hermes interface files
 (`agent/secret_sources/base.py`, `providers/base.py`) copied from 0.23.0.
+
+## What it touches
+
+- **Network:** `https://api.1claw.co` (token exchange, bindings, brokered calls,
+  secret reads for the secret source) and `https://shroud.1claw.co` (model and
+  voice traffic). `ONECLAW_API_URL` and `ONECLAW_SHROUD_URL` change these hosts.
+- **Credentials:** one, the agent key in `ONECLAW_AGENT_API_KEY`, which the plugin gets
+  from Hermes (`agent.secret_scope`) rather than reading the environment itself,
+  so a gateway serving several agents always uses the right key. The model
+  provider sends it only to 1Claw hosts. Agent
+  keys are added to Hermes's log redaction.
+- **Secret source:** when you enable it, the values you map are read from the
+  vault at startup and placed in Hermes's environment, as the Bitwarden and
+  1Password sources do.
+- **Nothing else:** no files written outside Hermes's normal plugin install, no
+  shell commands, no background processes, no telemetry, no self-update.
+

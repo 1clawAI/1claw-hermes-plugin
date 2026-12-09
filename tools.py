@@ -8,9 +8,9 @@ response. Nothing in these tools can return the credential itself.
 from __future__ import annotations
 
 import json
-import os
 from typing import Any
 
+from ._secrets import secret
 from .oneclaw_client import KEY_ENV, OneClawError, client_from_env
 
 _MAX_REPLY = 60_000
@@ -48,7 +48,7 @@ def _err(message: str, **extra: Any) -> str:
 
 
 def available() -> bool:
-    return bool(os.environ.get(KEY_ENV, "").strip())
+    return bool(secret(KEY_ENV))
 
 
 def oneclaw_bindings(args: dict, **_: Any) -> str:

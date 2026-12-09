@@ -1,8 +1,8 @@
 """hermes-1claw: Hermes uses keys through 1Claw instead of holding them.
 
-Three pieces, each usable alone:
+What this plugin registers (the ``1claw`` model provider ships beside it, in
+``model-providers/1claw``, and installs as its own plugin):
 
-* the ``1claw`` model provider (model traffic through Shroud; the provider key stays in the vault),
 * ``oneclaw_call`` / ``oneclaw_bindings`` (API calls made by 1Claw with a stored credential),
 * the ``oneclaw`` secret source (loads mapped secrets into the environment at startup),
 * the ``1claw`` text-to-speech provider (voice through Shroud, like the model traffic).
@@ -10,30 +10,9 @@ Three pieces, each usable alone:
 
 from __future__ import annotations
 
-import filecmp
 import logging
-import shutil
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
-_HERE = Path(__file__).parent
-
-
-def install_model_provider(hermes_home: Path) -> bool:
-    """Put the provider profile where Hermes looks for it. True when files were written.
-
-    Hermes loads model providers from ``<home>/plugins/model-providers/<name>/``, not from
-    inside another plugin, so the profile is copied there and kept in step with this plugin.
-    """
-    src = _HERE / "model-providers" / "1claw"
-    dst = Path(hermes_home) / "plugins" / "model-providers" / "1claw"
-    changed = False
-    dst.mkdir(parents=True, exist_ok=True)
-    for f in ("__init__.py", "plugin.yaml"):
-        if not (dst / f).exists() or not filecmp.cmp(src / f, dst / f, shallow=False):
-            shutil.copyfile(src / f, dst / f)
-            changed = True
-    return changed
 
 
 def register(ctx):
@@ -55,16 +34,3 @@ def register(ctx):
         ctx.register_redaction_patterns([r"ocv_[A-Za-z0-9_\-]{16,}"])
     except Exception:
         logger.debug("hermes-1claw: redaction pattern not registered", exc_info=True)
-    try:
-        from hermes_constants import get_hermes_home
-
-        if install_model_provider(Path(get_hermes_home())):
-            try:  # let this process see it too, where provider lookup happens after plugins load
-                import providers
-
-                providers.refresh_bound_home()
-            except Exception:
-                pass
-            logger.info("hermes-1claw: installed the 1claw model provider (restart Hermes if it is not listed yet)")
-    except Exception:
-        logger.warning("hermes-1claw: could not install the model provider profile", exc_info=True)

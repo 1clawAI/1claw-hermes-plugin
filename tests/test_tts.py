@@ -25,8 +25,11 @@ class TTS(unittest.TestCase):
         srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Fake)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         os.environ["ONECLAW_SHROUD_URL"] = f"http://127.0.0.1:{srv.server_port}/v1"
-        spec = importlib.util.spec_from_file_location("oneclaw_tts", ROOT / "tts.py")
-        cls.mod = importlib.util.module_from_spec(spec); spec.loader.exec_module(cls.mod)
+        # load the plugin as Hermes does (a package), then its tts module
+        pkg = importlib.util.spec_from_file_location("hermes_1claw", ROOT / "__init__.py", submodule_search_locations=[str(ROOT)])
+        sys.modules["hermes_1claw"] = importlib.util.module_from_spec(pkg); pkg.loader.exec_module(sys.modules["hermes_1claw"])
+        import importlib as _il
+        cls.mod = _il.import_module("hermes_1claw.tts")
 
     def setUp(self):
         SEEN.clear()
