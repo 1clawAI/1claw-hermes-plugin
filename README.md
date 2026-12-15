@@ -128,7 +128,9 @@ Runs against a fake 1Claw API and the two Hermes interface files
 
 - **Network:** `https://api.1claw.co` (token exchange, bindings, brokered calls,
   secret reads for the secret source) and `https://shroud.1claw.co` (model and
-  voice traffic). `ONECLAW_API_URL` and `ONECLAW_SHROUD_URL` change these hosts.
+  voice traffic). `ONECLAW_API_URL` and `ONECLAW_SHROUD_URL` change
+  these hosts, within `1claw.co` (or localhost). Redirects are refused, so the
+  agent key only reaches the host you set.
 - **Credentials:** one, the agent key in `ONECLAW_AGENT_API_KEY`, which the plugin gets
   from Hermes (`agent.secret_scope`) rather than reading the environment itself,
   so a gateway serving several agents always uses the right key. The model

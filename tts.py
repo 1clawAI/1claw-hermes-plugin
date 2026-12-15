@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from ._secrets import secret
+from .oneclaw_client import is_1claw_host, open_no_redirect
 
 try:
     from agent.tts_provider import TTSProvider
@@ -70,16 +71,19 @@ class OneClawTTS(TTSProvider):
         upstream = secret("ONECLAW_SHROUD_PROVIDER", "")
         if not key or not upstream:
             raise RuntimeError(f"1claw TTS needs {KEY_ENV} and ONECLAW_SHROUD_PROVIDER")
+        base = _shroud_url()
+        if not is_1claw_host(base):
+            raise RuntimeError("1claw TTS: refusing to send the agent key: ONECLAW_SHROUD_URL is not a 1claw.co host")
         body: dict[str, Any] = {"model": model or self.list_models()[0]["id"], "input": text,
                                 "voice": voice or secret("ONECLAW_TTS_VOICE", ""), "response_format": format or "mp3"}
         if speed:
             body["speed"] = speed
         req = urllib.request.Request(
-            f"{_shroud_url()}/audio/speech", data=json.dumps(body).encode(), method="POST",
+            f"{base}/audio/speech", data=json.dumps(body).encode(), method="POST",
             headers={"Content-Type": "application/json", "User-Agent": "hermes-1claw",
                      "X-Shroud-Agent-Key": key, "X-Shroud-Provider": upstream})
         try:
-            with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:
+            with open_no_redirect(req, timeout=_TIMEOUT) as r:
                 data = r.read()
         except urllib.error.HTTPError as e:
             detail = e.read()[:300].decode("utf-8", "replace")

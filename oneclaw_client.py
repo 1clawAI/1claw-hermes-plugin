@@ -26,6 +26,21 @@ _TIMEOUT = 20.0
 _CTX = ssl.create_default_context()
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse every redirect, so a 30x can never carry the agent key or token to another host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None  # urllib then raises HTTPError with the 30x status
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=_CTX))
+
+
+def open_no_redirect(req: urllib.request.Request, *, timeout: float):
+    """``urlopen`` for requests that carry a credential: the answer comes from the host we asked, or it is an error."""
+    return _OPENER.open(req, timeout=timeout)
+
+
 class OneClawError(Exception):
     """A failed 1Claw call. ``kind`` is auth | denied | not_found | network | approval | other."""
 
@@ -87,7 +102,7 @@ class OneClawClient:
             headers["Authorization"] = f"Bearer {token}"
         req = urllib.request.Request(self.api_url + path, data=data, headers=headers, method=method)
         try:
-            with urllib.request.urlopen(req, timeout=timeout or self._timeout, context=_CTX) as r:
+            with open_no_redirect(req, timeout=timeout or self._timeout) as r:
                 raw = r.read()
                 return json.loads(raw) if raw else {}
         except urllib.error.HTTPError as e:
